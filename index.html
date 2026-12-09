@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gate scan on measured waveforms</title>
+<link rel="stylesheet" href="style.css?v=afd86979">
+</head>
+<body>
+<header>
+  <div class="brand">Gate scan <span>on measured waveforms · NOVO-SPECTRA</span></div>
+  <div class="badge" id="badge">local · read-only</div>
+</header>
+<div class="layout">
+<aside>
+  <section>
+    <h2>1 · Acquisition</h2>
+    <div class="row openrow"><button id="openbtn" class="primary">Open…</button><button id="openfolder" class="primary" hidden>Open folder…</button><button id="closebtn" disabled>Close</button></div>
+    <label id="treebox" hidden>Tree of the file (one digitizer each)<select id="tree"></select></label>
+    <div id="acqinfo" class="muted"></div>
+  </section>
+  <section>
+    <h2>2 · The two ends of the bar</h2>
+    <span class="row"><label>End A<select id="cha"></select></label><label>End B<select id="chb"></select></label></span>
+  </section>
+  <section>
+    <h2>3 · Trigger and gate start</h2>
+    <span class="row">
+      <label>Trigger<select id="mode"><option value="led">leading edge</option><option value="cfd">constant fraction</option></select></label>
+      <label id="thrbox">Threshold (LSB)<input id="threshold" type="number" step="1"></label>
+      <label id="fracbox">Fraction<input id="cfd_fraction" type="number" step="0.05" min="0.05" max="1"></label>
+    </span>
+    <span class="row">
+      <label>Pre-gate (ns)<input id="pre_gate_ns" type="number" step="2"></label>
+      <label>Baseline (samples)<input id="baseline_samples" type="number" step="1"></label>
+    </span>
+    <label class="check"><input id="despike" type="checkbox" checked> restore single samples that are off by 4096 LSB (bit 12)</label>
+  </section>
+  <section>
+    <h2>4 · Gates to scan</h2>
+    <label>Short gates (ns)<input id="short_ns" type="text" spellcheck="false"></label>
+    <label>Long gates (ns)<input id="long_ns" type="text" spellcheck="false"></label>
+    <div id="room" class="muted"></div>
+  </section>
+  <section>
+    <h2>5 · Energy slices</h2>
+    <label><span>Slices of the energy √(Q<sub>A</sub>·Q<sub>B</sub>) in <span id="sliceunit">ADC ch</span> (<span id="slicehint">as in the CoMPASS energy spectrum; empty = 500 wide up to the 99 % point</span>)</span>
+      <textarea id="slices" rows="4" spellcheck="false">0-500, 500-1000, 1000-1500, 1500-2000, 2000-2500, 2500-3000, 3000-3500, 3500-4000, 4000-5500, 5500-7500</textarea></label>
+  </section>
+  <section>
+    <h2>6 · Scan</h2>
+    <label><span>Events (both ends) to read (empty = all)</span><input id="max_pairs" type="number" min="100" step="10000" placeholder="all"></label>
+    <button id="scan" class="primary" disabled>Scan gates</button>
+    <div id="status" role="status"></div>
+    <div class="muted" id="cacheinfo"></div>
+    <button id="clearcache" class="small">Clear cache</button>
+  </section>
+</aside>
+<main>
+  <nav class="tabs" id="tabs" aria-label="Views"><button data-t="scan" class="active">Gate scan</button><button data-t="wave">Waveforms</button></nav>
+  <div id="tab-scan">
+  <div id="empty"></div>
+  <div id="results" hidden>
+    <div class="eyebrow">ACQUISITION</div>
+    <h1 id="title"></h1>
+
+    <h2 class="sec">Figure of merit for every pair of gates</h2>
+    <div class="toolbar">
+      <span class="legend"><span class="key solid"></span> selected cell; its projection is framed below <span class="key dash"></span> best gate pair of the slice <span class="key none">·</span> bands not separated (one peak)</span>
+      <button id="export">Download results (JSON)</button>
+    </div>
+    <div id="maps" class="maps"></div>
+
+    <div id="detail" hidden>
+      <h2 class="sec" id="dtitle"></h2>
+      <div class="toolbar">
+        <span class="legend"><span class="dot g"></span> lower band (gamma) <span class="dot n"></span> upper band (neutron) · bars: ±σ of the fit</span>
+      </div>
+      <div class="plot"><canvas id="map" height="380"></canvas></div>
+      <div id="proj" class="proj"></div>
+    </div>
+  </div>
+  </div>
+  <div id="tab-wave" hidden>
+    <div id="wempty"></div>
+    <div id="wave" hidden>
+      <div class="eyebrow">WAVEFORMS</div>
+      <h1 id="wtitle"></h1>
+      <div class="toolbar wbar">
+        <label>Event<input id="windex" type="number" min="0" step="1"></label>
+        <span class="seg"><button id="wprev" title="previous event (←)">◀</button><button id="wnext" title="next event (→)">▶</button><button id="wrand">Random</button></span>
+        <label><span style="white-space:nowrap">Energy from (<span id="wunit">ADC ch</span>)</span><input id="wlmin" type="number" step="100" placeholder="any"></label>
+        <label>to<input id="wlmax" type="number" step="100" placeholder="any"></label>
+      </div>
+      <div class="legend"><span class="swatch line"></span> <span id="wlegmain">waveform: baseline removed, pulse positive</span><span id="wlegraw"> <span class="swatch rawline"></span> waveform as stored, with the samples that were 4096 LSB off</span> <span class="swatch trig"></span> trigger <span class="swatch thr"></span> <span id="wlegthr">threshold</span> <span class="swatch base"></span> baseline samples</div>
+      <div id="wplots"></div>
+      <div class="tablewrap"><table id="wtable"></table></div>
+    </div>
+  </div>
+</main>
+</div>
+<div id="tip" hidden></div>
+<input type="file" id="filepick" multiple accept=".root,.config" hidden>
+<input type="file" id="folderpick" webkitdirectory hidden>
+<script src="engine.js?v=afd86979"></script>
+<script src="app.js?v=afd86979"></script>
+</body>
+</html>
