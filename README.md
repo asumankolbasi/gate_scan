@@ -13,8 +13,6 @@ Open <https://asumankolbasi.github.io/gate_scan/>. Nothing is installed. The ana
 - **Close** returns the page to its empty state.
 - Tried in Chrome only, and with files below 2 GB.
 
-This repository holds the files of that page.
-
 ## Data that can be opened
 
 | Source | What is opened | The two ends |
