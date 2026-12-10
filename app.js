@@ -52,7 +52,7 @@ async function init() {
   S.defaults = st; S.slices0 = $('slices').value; $('openbtn').disabled = !st.picker;
   cacheInfo(st);
   modeChanged();
-  status(ENGINE ? 'Open file…: a ROOT file of the acquisition system with its .config files. Open folder…: a CoMPASS acquisition.' : st.picker ? 'press Open… to begin' : 'the Open window needs macOS');
+  status(ENGINE ? 'Open file…: a ROOT file of the acquisition system with its .config files, or the .bin frame files of a back-end acquisition. Open folder…: a CoMPASS acquisition.' : st.picker ? 'press Open… to begin' : 'the Open window needs macOS');
 }
 function cacheInfo(st) { $('cacheinfo').textContent = `Cache: ${st.cache_mb} MB of at most ${g(st.cache_limit_mb)} MB`; }
 async function clearCache() { const r = await api('/api/clear_cache', {}); cacheInfo(await api('/api/state')); status(`cache cleared: ${r.removed} files removed`); }

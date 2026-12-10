@@ -12,6 +12,7 @@ Settings, pairing, integration, slices, separation test and the answers are thos
 import json, traceback
 import numpy as np
 import answers as A
+import backend
 import baskets as B
 import compass as C
 import core as G
@@ -20,6 +21,8 @@ import fitpool
 
 G.CHUNK = 5000                                           # smaller chunks than on a computer with ROOT: less memory at once
 G.CACHE_LIMIT_MB = 150.0                                 # the cache lies in memory here and is gone when the page is closed
+backend.Source.chunk = 2048                              # frames at a time: less memory at once than on a computer
+G.SOURCES.append(backend.Source())                       # frame files of the back-end: read directly, no ROOT involved
 INDEX = {}                                               # file -> tree -> branch -> description for baskets.py
 ENTRIES = {}                                             # (file, tree) -> entries
 

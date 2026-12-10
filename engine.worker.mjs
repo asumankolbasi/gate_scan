@@ -3,7 +3,7 @@
 // the user chose are made visible to Python as read-only files (WORKERFS). Nothing is sent anywhere.
 const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/';
 const JSROOT = 'https://cdn.jsdelivr.net/npm/jsroot@7.12.0/modules/';
-const SOURCES = ['answers.py', 'baskets.py', 'browser.py', 'compass.py', 'core.py', 'ddaq.py', 'fitpool.py', 'pulse.py'];
+const SOURCES = ['answers.py', 'backend.py', 'baskets.py', 'browser.py', 'compass.py', 'core.py', 'ddaq.py', 'fitpool.py', 'pulse.py'];
 let py, B, root, mounted = null, count = 0, queue = Promise.resolve();
 const VERSION = new URL(import.meta.url).search;
 const waiting = new Map();                               // requests that wait for fits done by the page
@@ -62,7 +62,8 @@ async function register(path, file, alone) {
 }
 
 // files: [{path, file}] as the user chose them -> the path Python opens: the folder of a CoMPASS acquisition (the
-// one with settings.xml and RAW), or one ROOT file of the collaboration's acquisition system with its .config files.
+// one with settings.xml and RAW), one ROOT file of the collaboration's acquisition system with its .config files, or
+// the frame files of one back-end acquisition (<name>_dma0.bin, <name>_dma1.bin, with <name>_meta.json if it exists).
 async function open(files, say) {
   if (mounted) { try { py.FS.unmount(mounted); } catch (e) { /* nothing was mounted */ } B.forget(); mounted = null; }
   const settings = files.filter(f => /(^|\/)settings\.xml$/i.test(f.path)); let roots, path;
@@ -72,10 +73,14 @@ async function open(files, say) {
     files = files.filter(f => f.path === settings[0].path || f.path === (top ? top + '/' : '') + 'run.info' || f.path.startsWith(raw));
     roots = files.filter(f => /\.root$/i.test(f.path) && !f.path.slice(raw.length).includes('/')); path = top;
     if (!roots.length) throw new Error('no ROOT list files in the RAW folder of this acquisition');
+  } else if (files.some(f => /_dma\d+\.bin$/i.test(f.path)) && !files.some(f => f.path.includes('/'))) {
+    const bins = files.filter(f => /_dma\d+\.bin$/i.test(f.path)), names = new Set(bins.map(f => f.path.replace(/_dma\d+\.bin$/i, '')));
+    if (names.size > 1) throw new Error('these frame files belong to several acquisitions; choose the files of one (<name>_dma0.bin, <name>_dma1.bin, <name>_meta.json)');
+    files = files.filter(f => f.path.startsWith([...names][0] + '_')); roots = []; path = bins[0].path;
   } else {
     roots = files.filter(f => /\.root$/i.test(f.path));
     if (files.some(f => f.path.includes('/'))) throw new Error('no settings.xml in this folder: choose the folder of a CoMPASS acquisition (the one with settings.xml and RAW)');
-    if (roots.length !== 1) throw new Error('choose one ROOT file of the acquisition system, together with its .config files if they exist');
+    if (roots.length !== 1) throw new Error('choose one ROOT file of the acquisition system together with its .config files, or the .bin frame files of one back-end acquisition');
     path = roots[0].path;
   }
   const dir = `/data/${++count}`; py.FS.mkdirTree(dir);
