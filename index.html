@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gate scan on measured waveforms</title>
-<link rel="stylesheet" href="style.css?v=4bc96f6c">
+<link rel="stylesheet" href="style.css?v=b404e5ac">
 </head>
 <body>
 <header>
@@ -89,8 +89,7 @@
       <div class="toolbar wbar">
         <label>Event<input id="windex" type="number" min="0" step="1"></label>
         <span class="seg"><button id="wprev" title="previous event (←)">◀</button><button id="wnext" title="next event (→)">▶</button><button id="wrand">Random</button></span>
-        <label><span style="white-space:nowrap">Energy from (<span id="wunit">ADC ch</span>)</span><input id="wlmin" type="number" step="100" placeholder="any"></label>
-        <label>to<input id="wlmax" type="number" step="100" placeholder="any"></label>
+        <label><span>Energy from</span><input id="wlmin" type="number" step="100" placeholder="any"></label><label><span style="white-space:nowrap">to (<span id="wunit">ADC ch</span>)</span><input id="wlmax" type="number" step="100" placeholder="any"></label>
       </div>
       <div class="legend"><span class="swatch line"></span> <span id="wlegmain">waveform: baseline removed, pulse positive</span><span id="wlegraw"> <span class="swatch rawline"></span> waveform as stored, with the samples that were 4096 LSB off</span> <span class="swatch trig"></span> trigger <span class="swatch thr"></span> <span id="wlegthr">threshold</span> <span class="swatch base"></span> baseline samples</div>
       <div id="wplots"></div>
@@ -102,7 +101,7 @@
 <div id="tip" hidden></div>
 <input type="file" id="filepick" multiple accept=".root,.config" hidden>
 <input type="file" id="folderpick" webkitdirectory hidden>
-<script src="engine.js?v=4bc96f6c"></script>
-<script src="app.js?v=4bc96f6c"></script>
+<script src="engine.js?v=b404e5ac"></script>
+<script src="app.js?v=b404e5ac"></script>
 </body>
 </html>

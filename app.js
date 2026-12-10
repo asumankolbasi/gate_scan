@@ -90,7 +90,7 @@ async function openAcq(folder) {
 }
 function applyDefaults(p, gates) {
   S.params = p;
-  $('mode').value = p.mode; $('threshold').value = p.threshold; $('cfd_fraction').value = p.cfd_fraction; $('pre_gate_ns').value = p.pre_gate_ns;
+  $('mode').value = p.mode; $('threshold').value = p.threshold; $('cfd_fraction').value = p.cfd_fraction; $('pre_gate_ns').value = g(p.pre_gate_ns);
   $('baseline_samples').value = p.baseline_samples; $('despike').checked = p.despike;
   if (gates) { $('short_ns').value = p.short_ns.join(', '); $('long_ns').value = p.long_ns.join(', '); }
   $('room').textContent = `Longest gate that fits into the record: about ${Math.floor(p.longest_gate_ns)} ns. The energy of an event, √(QA·QB) of both ends, is integrated over the longest long gate of the list.`;
