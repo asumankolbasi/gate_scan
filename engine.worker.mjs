@@ -45,12 +45,19 @@ async function describe(file) {
 
 // Python packages for the compression of a file (zlib is always there): ROOT's number of the method -> package.
 const PACKAGES = {2: 'lzma', 4: 'lz4', 5: 'zstandard'}, loaded = new Set();
-async function register(path, file) {
-  const trees = await describe(file);
+// alone: the file is what the user opened (not one of several files of a folder), so a file that cannot be read is
+// reported in plain words; in a folder such a file is passed over.
+async function register(path, file, alone) {
+  let trees = {};
+  try { trees = await describe(file); }
+  catch (e) {
+    if (alone) throw new Error(`${file.name}: this file holds no data (${file.size < 100000 ? file.size.toLocaleString('en-US') + ' bytes' : 'its list of contents cannot be read'}). It is empty or was not written to the end.`);
+  }
   for (const t of Object.values(trees)) for (const b of Object.values(t.branches)) {
     const name = PACKAGES[Math.floor(b.compress / 100)];
     if (name && !loaded.has(name)) { loaded.add(name); try { await py.loadPackage(name); } catch (e) { /* reading says what is missing */ } }
   }
+  if (alone && !Object.values(trees).some(t => t.entries > 0 && t.branches.trace1)) throw new Error(`${file.name}: no waveforms in this file (no dta or dtb tree with records and traces).`);
   B.register(path, JSON.stringify(trees));
 }
 
@@ -73,7 +80,7 @@ async function open(files, say) {
   }
   const dir = `/data/${++count}`; py.FS.mkdirTree(dir);
   py.FS.mount(py.FS.filesystems.WORKERFS, {blobs: files.map(f => ({name: f.path, data: f.file}))}, dir); mounted = dir;
-  for (const [i, f] of roots.entries()) { say(`reading the trees of the file${roots.length > 1 ? `s: ${i + 1} / ${roots.length}` : ''}`); await register(`${dir}/${f.path}`, f.file); }
+  for (const [i, f] of roots.entries()) { say(`reading the trees of the file${roots.length > 1 ? `s: ${i + 1} / ${roots.length}` : ''}`); await register(`${dir}/${f.path}`, f.file, !settings.length); }
   return {path: path ? `${dir}/${path}` : dir};
 }
 
