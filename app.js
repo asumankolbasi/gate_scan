@@ -77,10 +77,11 @@ async function openAcq(folder) {
   const wf = info.channels.filter(c => c.samples > 0);
   $('acqinfo').innerHTML = `<strong>${info.name}</strong> · ${info.board || ''} · ${fmt(info.sample_ns, 3)} ns per sample${info.start ? ' · ' + info.start : ''}${info.real ? ' · ' + info.real : ''}<br>` +
     info.channels.map(c => info.kind === 'ddaq' ? `CH${c.channel}: ${num(c.records)} records, ${c.samples} samples, ${c.polarity}, ${c.input_range}, ${c.charge_sensitivity} per channel, pulses start near ${g(Math.round(c.pre_trigger_ns))} ns`
-      : `CH${c.channel}: ${num(c.records)} records, ${c.samples ? c.samples + ' samples' : 'no waveforms'}, ${c.polarity}, ${c.input_range}`).join('<br>') +
+      : `CH${c.channel}: ${num(c.records)} records, ${c.samples ? c.samples + ' samples' : 'no waveforms'}, ${c.polarity}${c.input_range ? ', ' + c.input_range : ''}`).join('<br>') +
     (info.kind === 'ddaq' && !info.config ? '<br>no configuration file beside the ROOT file: polarity from the data, no charge scale' : '');
-  const other = info.kind !== 'compass'; $('despike').disabled = false; $('slices').value = other ? '' : S.slices0; unitLabels('ADC ch');
-  $('slicehint').textContent = info.kind === 'ddaq' ? 'charge channels of the digitizer; empty = five slices between the 30 % and 99 % points' : 'as in the CoMPASS energy spectrum; empty = 500 wide up to the 99 % point';
+  const other = info.kind !== 'compass'; $('despike').disabled = false; $('slices').value = other ? '' : S.slices0; unitLabels(wf.length && wf.every(c => c.fc_per_channel) ? 'ADC ch' : 'LSB·samples');
+  $('slicehint').textContent = info.kind === 'compass' ? 'as in the CoMPASS energy spectrum; empty = 500 wide up to the 99 % point'
+    : (wf.length && wf.every(c => c.fc_per_channel) ? 'charge channels of the digitizer; ' : 'no charge scale; ') + 'empty = five slices between the 30 % and 99 % points';
   for (const id of ['cha', 'chb']) { $(id).innerHTML = wf.map(c => `<option value="${c.channel}">CH${c.channel}</option>`).join(''); }
   if (wf.length < 2) { status('this acquisition has fewer than two channels with waveforms', true); return; }
   $('cha').value = info.pair[0]; $('chb').value = info.pair[1]; applyDefaults(info.defaults, true);

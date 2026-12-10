@@ -86,6 +86,7 @@ def resolve(folder):
     or files (settings.xml, a list file in RAW), or a ROOT file of the collaboration DAQ (with or without #tree)."""
     folder = os.path.expanduser(str(folder).strip())
     if not folder: raise ValueError('nothing chosen')
+    if G._source(folder)[0]: return folder, None
     base = folder.split('#')[0]
     if base.lower().endswith('.root') and os.path.isfile(base):
         trees = G.DQ.trees_in(base)

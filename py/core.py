@@ -73,9 +73,25 @@ def channel_settings(settings, ch):
                 vpp=_lead(( s.get('SRV_PARAM_CH_INDYN') or '').replace('INDYN_', '').replace('_VPP', '').replace('_', '.')), fc_per_channel=_lead((s.get('SRV_PARAM_CH_ENERGY_COARSE_GAIN') or '').replace('CHARGESENS_', '')))
 
 
+# Further kinds of acquisition can be added from outside as objects in SOURCES. Such a source holds both ends in every
+# record, so there is nothing to pair: claims(path) -> its own name for the acquisition, or None; describe(name) -> as
+# describe() below; sig(name) -> identity of the files; pairs(name) -> number of records; waves(name, a, b) ->
+# ({channel: raw samples of the records a..b-1}, records to drop); chunk = records read at a time.
+SOURCES = []
+
+
+def _source(path):
+    for s in SOURCES:
+        name = s.claims(path)
+        if name: return s, name
+    return None, None
+
+
 def describe(folder):
     """Settings and record counts of the channels that have list files in RAW/ (CoMPASS), or of the channels of a
     tree of a collaboration file (ddaq.describe)."""
+    src, name = _source(folder)
+    if src: return src.describe(name)
     if DQ.split(folder): return DQ.describe(os.path.expanduser(str(folder)))
     folder = Path(folder).expanduser()
     if not is_acquisition(folder): raise ValueError(f'{folder}: not a CoMPASS acquisition folder (settings.xml and RAW/ expected)')
@@ -95,6 +111,8 @@ def describe(folder):
 
 def _sig(folder, chans):
     """Identity of the list files of the two channels: names, sizes and modification times."""
+    src, name = _source(folder)
+    if src: return src.sig(name)
     if DQ.split(folder): return DQ.sig(folder)
     files = C.list_files(Path(folder) / 'RAW'); rows = []
     for ch in chans:
@@ -119,7 +137,10 @@ def load_pairs(folder, cha, chb, progress=None, limit=None):
     within 20 ns, records with a bad flag or zero energy dropped. With a limit only the
     first `limit` pairs are returned, and only the start of the list files is read (four records per wanted pair and
     channel), so that a very large acquisition opens quickly."""
-    limit = int(limit) if limit else None
+    limit = int(limit) if limit else None; src, name = _source(folder)
+    if src:                                                                    # every record is a pair
+        n = src.pairs(name); n = min(n, limit) if limit else n
+        return dict(t=np.arange(n, dtype=float), raw_pairs=np.array(n), saturated_pairs=np.array(0), records=np.array([n, n]))
     if DQ.split(folder):
         key = CACHE / f"pairs_{_key([os.path.expanduser(str(folder)), cha, chb, _sig(folder, (cha, chb)), 'ddaq2', limit])}.npz"
         if cached(key): return dict(np.load(key))
@@ -259,7 +280,13 @@ def clean_chunks(folder, cha, chb, chs, ns, pr, despike, progress, what):
     """Waveforms of both ends in chunks as pulse.process takes them: bit 12 restored if asked, pulse positive.
     Yields (slice of the pairs, end 0 or 1, waveforms, number of records with a restored sample, pairs to drop or
     None)."""
-    n = len(pr['t']); sign = [1.0 if chs[ch]['polarity'] == 'positive' else -1.0 for ch in (cha, chb)]
+    n = len(pr['t']); sign = [1.0 if chs[ch]['polarity'] == 'positive' else -1.0 for ch in (cha, chb)]; src, name = _source(folder)
+    if src:
+        for a in range(0, n, src.chunk):
+            if progress: progress(f'{what}: event {a:,} / {n:,}')
+            sl = slice(a, min(a + src.chunk, n)); w, bad = src.waves(name, sl.start, sl.stop)
+            for i, ch in enumerate((cha, chb)): yield sl, i, sign[i]*w[ch].astype(np.float32), 0, bad
+        return
     W = readers(folder, cha, chb, pr, ns); clip = bool(DQ.split(folder)); top = 2**info_bits(folder) - 1
     for a in range(0, n, CHUNK):
         if progress: progress(f'{what}: event {a:,} / {n:,}')
@@ -316,7 +343,7 @@ def gate_sums(folder, cha, chb, p, progress=None):
         if bad is not None: drop[sl] |= bad
     ok &= ~drop
     out = dict(qs=qs, ql=ql, ok=ok, lk=np.array(light_factors(info, cha, chb)[0]), shorts=np.array(shorts), longs=np.array(longs), spikes=np.array(spikes), raw_pairs=pr['raw_pairs'],
-               saturated_pairs=np.array(int(drop.sum())) if DQ.split(folder) else pr['saturated_pairs'], records=pr['records'], dt=np.array(dt), **acc)
+               saturated_pairs=np.array(int(drop.sum())) if (_source(folder)[0] or DQ.split(folder)) else pr['saturated_pairs'], records=pr['records'], dt=np.array(dt), **acc)
     store(f, lambda g: np.savez(g, **out))
     return key, out, info
 
@@ -354,7 +381,8 @@ def pair_view(folder, cha, chb, p, index=0, step=0, lmin=None, lmax=None, progre
     if not 0 < sg < lg < ns: raise ValueError(f'gates: 0 < short < long < record of {ns*dt:g} ns expected')
     kw = dict(cfd_fraction=p['cfd_fraction'], threshold=p['threshold'], min_amp=p['threshold']); ends = []
     for k, ch in enumerate((cha, chb)):
-        raw = readers(folder, cha, chb, pr, ns)[k].read(i, i + 1).astype(np.float32)
+        src, name = _source(folder)
+        raw = (src.waves(name, i, i + 1)[0][ch] if src else readers(folder, cha, chb, pr, ns)[k].read(i, i + 1)).astype(np.float32)
         w = raw.copy(); sign = 1.0 if chs[ch]['polarity'] == 'positive' else -1.0
         if p['despike']: restore_bit12(w)
         fixed = np.nonzero(w[0] != raw[0])[0]; w *= sign; r = P.process(w, nb, p['mode'], pre, sg, lg, **kw); base = float(r['baseline'][0]); s = w[0] - base; t = float(r['t'][0]); g0 = None
